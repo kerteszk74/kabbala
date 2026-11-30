@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kabbala Akadémia - Tanulópanel</title>
+<style>
+  :root {
+    --primary: #1e3a8a;
+    --primary-light: #eff6ff;
+    --accent: #d97706;
+    --success: #16a34a;
+    --success-bg: #dcfce7;
+    --danger: #dc2626;
+    --danger-bg: #fee2e2;
+    --text: #1f2937;
+    --bg: #f8fafc;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); }
+  .app-container {
+    max-width: 800px; margin: 0 auto; background: var(--card);
+    border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    padding: 20px; border: 1px solid #e2e8f0;
+  }
+  .controls-bar {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+    border-bottom: 2px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 16px;
+  }
+  .select-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  select {
+    padding: 7px 12px; border-radius: 8px; border: 1px solid #cbd5e1;
+    font-weight: 600; color: var(--primary); background: var(--primary-light); cursor: pointer;
+  }
+  #lesson-select { max-width: min(65vw, 34rem); }
+  #lesson-select option:disabled { color: #94a3b8; }
+  .admin-controls { margin-top: 10px; text-align: center; }
+  .admin-controls button {
+    background: none; border: 0; color: #64748b; cursor: pointer;
+    font-size: 0.8rem; text-decoration: underline;
+  }
+  .progress-bar { height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+  .progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.3s ease; }
+  .meta-row { display: flex; justify-content: space-between; font-size: 0.85rem; color: #64748b; margin-bottom: 10px; font-weight: 600; }
+
+  /* Kvíz stílus */
+  .question-text { font-size: 1.05rem; font-weight: 600; line-height: 1.5; margin-bottom: 16px; color: #0f172a; }
+  .options { display: flex; flex-direction: column; gap: 8px; }
+  .option-btn {
+    text-align: left; padding: 12px 14px; border-radius: 8px;
+    border: 2px solid #e2e8f0; background: #fff; font-size: 0.95rem;
+    color: var(--text); cursor: pointer; transition: all 0.2s; line-height: 1.4;
+  }
+  body[dir="rtl"] .option-btn { text-align: right; }
+  .option-btn:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-light); }
+  .option-btn.correct { border-color: var(--success); background: var(--success-bg); color: #065f46; font-weight: 600; }
+  .option-btn.wrong { border-color: var(--danger); background: var(--danger-bg); color: #991b1b; }
+  .feedback { margin-top: 14px; padding: 12px; border-radius: 8px; font-size: 0.9rem; line-height: 1.4; display: none; }
+  .feedback.show { display: block; background: #f1f5f9; border-left: 4px solid var(--primary); }
+  body[dir="rtl"] .feedback.show { border-left: none; border-right: 4px solid var(--primary); }
+
+  /* Tanulókártya stílus */
+  .flashcard-wrapper { perspective: 1000px; min-height: 220px; cursor: pointer; margin: 16px 0; }
+  .flashcard-inner {
+    position: relative; width: 100%; min-height: 220px; transition: transform 0.6s;
+    transform-style: preserve-3d; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+  }
+  .flashcard-inner.flipped { transform: rotateY(180deg); }
+  .flashcard-front, .flashcard-back {
+    position: absolute; width: 100%; height: 100%; backface-visibility: hidden;
+    border-radius: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+    padding: 24px; text-align: center; box-sizing: border-box; border: 2px solid #e2e8f0;
+  }
+  .flashcard-front { background: #ffffff; color: var(--primary); }
+  .flashcard-back { background: var(--primary-light); color: #0f172a; transform: rotateY(180deg); border-color: #bfdbfe; }
+  .card-hint { font-size: 0.8rem; color: #94a3b8; margin-top: 10px; font-weight: normal; }
+
+  .nav-row { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid #e2e8f0; }
+  .btn {
+    background: var(--primary); color: #fff; border: none; padding: 8px 18px;
+    border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer;
+  }
+  /* Sötétítő réteg */
+.spotlight-overlay {
+  position: fixed;
+  top: 0; left: 0; width: 100vw; height: 100vh;
+  background: rgba(15, 23, 42, 0.75); /* Lágy sötétkék/fekete áttetsző réteg */
+  z-index: 999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: opacity 0.4s ease;
+}
+
+/* Maga a kiemelt nyelvválasztó doboz, amikor aktív a fókusz */
+.lang-highlight {
+  position: relative;
+  z-index: 1000 !important;
+  box-shadow: 0 0 0 4px #d97706, 0 0 25px rgba(217, 119, 6, 0.6); /* Pulzáló meleg fény */
+  border-radius: 8px;
+  animation: pulse 1.8s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<p id="config-error" role="alert" hidden></p>
+<div class="app-container">
+  <div class="controls-bar">
+    <div class="select-group">
+      <select id="mode-select" onchange="switchMode(this.value)">
+        <option id="mode-quiz-opt" value="quiz">🎯 Kvíz</option>
+        <option id="mode-cards-opt" value="flashcards">🗂️ Tanulókártyák</option>
+      </select>
+      <select id="lesson-select" onchange="switchLesson(this.value)">
+        <option value="1">1. lecke: Az emberi természet</option>
+        <option value="2">2. lecke: A Kabbala Bölcsességének lényege</option>
+        <option value="3">3. lecke: A háromtengelyes modell</option>
+        <option value="4">4. lecke: A valóság érzékelése</option>
+        <option value="5">5. lecke: A Kabbala bölcsességének alkalmazása</option>
+        <option value="6">6. lecke: A Kabbala Bölcsességének fejlődése a nemzedékek során</option>
+        <option value="7">7. lecke: Szabad akarat</option>
+        <option value="8">8. lecke: Szabad akarat (2. rész)</option>
+        <option value="9">9. lecke: Nincs más Rajta kívül</option>
+        <option value="10">10. lecke: Test és lélek</option>
+        <option value="11">11. lecke: A Kabbala Bölcsességének egyedisége</option>
+        <option value="12">12. lecke: A Közvetlen Fény négy fázisa</option>
+        <option value="13">13. lecke: A töréstől a korrekcióig</option>
+        <option value="14">14. lecke: A Tanár nagysága a Kabbala Bölcsességében</option>
+        <option value="15">15. lecke: A Tíz Szfira Tanulmánya</option>
+        <option value="16">16. lecke: A Gondviselésben rejlő ellentmondás</option>
+        <option value="17">17. lecke: Egy ellentétes világot fogok látni</option>
+        <option value="18">18. lecke: Az ima a Kabbala szerint</option>
+        <option value="19">19. lecke: Válaszd az életet!</option>
+        <option value="20">20. lecke: Az elrejtéstől a feltárulásig</option>
+        <option value="21">21. lecke: A teremtés gondolata</option>
+        <option value="22">22-26. lecke: Tzimtzum Aleph és Masach</option>
+        <option value="23">23. lecke: A Felső Világok felépítése</option>
+        <option value="24">24. lecke: A Felső világok szerkezete</option>
+        <option value="25">25. lecke: A Felső Világok szerkezete és a segítségnyújtás törvénye</option>
+        <option value="26">26. lecke: Az Adam Kadmon világ öt Partzufja</option>
+        <option value="27">27. lecke: A kabbalisztikus közösség alapjai</option>
+        <option value="29">29. lecke: Bevezetés a „Tízes” fogalmába</option>
+        <option value="30">30. lecke: A barátok szeretete</option>
+        <option value="31">31. lecke: Kabbala zene</option>
+
+      </select>
+    </div>
+    <select id="lang-select" onchange="switchLanguage(this.value)">
+      <option value="hu">Magyar (HU)</option>
+      <option value="en">English (EN)</option>
+      <option value="he">עברית (HE)</option>
+      <option value="ru">Русский (RU)</option>
+      <option value="de">Deutsch (DE)</option>
+      <option value="es">Español (ES)</option>
+      <option value="fr">Français (FR)</option>
+      <option value="it">Italiano (IT)</option>
+      <option value="pt">Português (PT)</option>
+      <option value="uk">Українська (UK)</option>
+      <option value="pl">Polski (PL)</option>
+      <option value="ro">Română (RO)</option>
+      <option value="bg">Български (BG)</option>
+      <option value="cs">Čeština (CS)</option>
+      <option value="hr">Hrvatski (HR)</option>
+      <option value="sr">Srpski (SR)</option>
+      <option value="tr">Türkçe (TR)</option>
+      <option value="el">Ελληνικά (EL)</option>
+      <option value="nl">Nederlands (NL)</option>
+      <option value="da">Dansk (DA)</option>
+      <option value="sv">Svenska (SV)</option>
+      <option value="no">Norsk (NO)</option>
+      <option value="fi">Suomi (FI)</option>
+      <option value="et">Eesti (ET)</option>
+      <option value="lv">Latviešu (LV)</option>
+      <option value="lt">Lietuvių (LT)</option>
+      <option value="ar">العربية (AR)</option>
+      <option value="fa">فارسی (FA)</option>
+      <option value="hy">Հայերեն (HY)</option>
+      <option value="az">Azərbaycan (AZ)</option>
+      <option value="ka">ქართული (KA)</option>
+      <option value="zh-cn">简体中文 (ZH-CN)</option>
+      <option value="zh-hant">繁體中文 (ZH-HANT)</option>
+      <option value="ja">日本語 (JA)</option>
+      <option value="ko">한국어 (KO)</option>
+      <option value="hi">हिन्दी (HI)</option>
+      <option value="id">Bahasa Indonesia (ID)</option>
+      <option value="tl">Tagalog (TL)</option>
+      <option value="am">አማርኛ (AM)</option>
+    </select>
+  </div>
+
+  <div class="meta-row">
+    <span id="counter-txt">1 / 1</span>
+    <span id="score-txt"></span>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+
+  <!-- Kvíz nézet -->
+  <div id="quiz-view">
+    <div class="question-text" id="q-text"></div>
+    <div class="options" id="options-box"></div>
+    <div class="feedback" id="fb-box"></div>
+    <div class="nav-row">
+      <span></span>
+      <button class="btn" id="quiz-next-btn" onclick="nextQuizQuestion()" disabled>Következő ➔</button>
+    </div>
+  </div>
+
+  <!-- Tanulókártya nézet -->
+  <div id="flashcard-view" style="display:none;">
+    <div class="flashcard-wrapper" onclick="flipCard()">
+      <div class="flashcard-inner" id="card-inner">
+        <div class="flashcard-front">
+          <h3 id="card-front-text" style="margin:0 0 8px 0; font-size:1.3rem;"></h3>
+          <span class="card-hint" id="card-hint">🔄 Kattints a kártyára a megfordításhoz!</span>
+        </div>
+        <div class="flashcard-back">
+          <p id="card-back-text" style="margin:0; font-size:1.05rem; line-height:1.5;"></p>
+        </div>
+      </div>
+    </div>
+    <div class="nav-row">
+      <button class="btn" id="card-prev-btn" onclick="prevCard()">⬅ Előző</button>
+      <button class="btn" id="card-next-btn" onclick="nextCard()">Következő ➔</button>
+    </div>
+  </div>
+  <div id="lesson-footer" style="margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0; color:#64748b; font-size:0.8rem; text-align:center;">
+    🔀 Véletlenszerű válaszkeverés bekapcsolva
+  </div>
+  <div class="admin-controls">
+    <button type="button" id="admin-enable" onclick="enableAdminMode()">Kezelői mód</button>
+    <button type="button" id="admin-disable" onclick="disableAdminMode()" hidden>Visszaállítás tanulói nézetre</button>
+  </div>
+</div>
+
+<script>
+  document.write('<script src="config.js?v=' + Date.now() + '"><\/script>');
+</script>
+
+<!-- 1. Üres adatbázis inicializálása -->
+<script>
+  window.lessonDB = {};
+</script>
+
+<!-- 2. A leckefájlok behívása (ide jönnek majd a további leckék is) -->
+<script src="data/lesson_1.js"></script>
+<script src="data/lesson_2.js"></script>
+<script src="data/lesson_3.js"></script>
+<script src="data/lesson_4.js"></script>
+<script src="data/lesson_5.js"></script>
+<script src="data/lesson_6.js"></script>
+<script src="data/lesson_7.js"></script>
+<script src="data/lesson_8.js"></script>
+<script src="data/lesson_9.js"></script>
+<script src="data/lesson_10.js"></script>
+<script src="data/lesson_11.js"></script>
+<script src="data/lesson_12.js"></script>
+<script src="data/lesson_13.js"></script>
+<script src="data/lesson_14.js"></script>
+<script src="data/lesson_15.js"></script>
+<script src="data/lesson_16.js"></script>
+<script src="data/lesson_17.js"></script>
+<script src="data/lesson_18.js"></script>
+<script src="data/lesson_19.js"></script>
+<script src="data/lesson_20.js"></script>
+<script src="data/lesson_21.js"></script>
+<script src="data/lesson_22.js"></script>
+<script src="data/lesson_23.js"></script>
+<script src="data/lesson_24.js"></script>
+<script src="data/lesson_25.js"></script>
+<script src="data/lesson_26.js"></script>
+<script src="data/lesson_27.js"></script>
+<script src="data/lesson_29.js"></script>
+<script src="data/lesson_30.js"></script>
+<script src="data/lesson_31.js"></script>
+
+<script src="app.js"></script>
+</body>
+</html>
